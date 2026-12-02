@@ -3,44 +3,51 @@ package vn.funix.fx22724.java.ASM2;
 import vn.funix.fx22724.java.ASM2.models.Account;
 import vn.funix.fx22724.java.ASM2.models.Bank;
 import vn.funix.fx22724.java.ASM2.models.Customer;
+import vn.funix.fx22724.java.ASM2.models.User;
 
+import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 public class Asm2 {
     private static final String AUTHOR = "FX22724";
     private static final String VERSION = "v2.0.0";
+    private static final String LINE = "+----------+--------------------+----------+";
+    private static final double MIN_BALANCE = 50_000;
     private static final Bank bank = new Bank();
 
     public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
-        getScreen(sc);
+        try {
+            run(sc);
+        } catch (NoSuchElementException e) {
+            System.out.println("\nKhông còn dữ liệu nhập vào. Chương trình kết thúc.");
+        }
     }
 
-    public static void menuScreen() {
+    private static void menuScreen() {
         System.out.println(" 1. Thêm khách hàng");
         System.out.println(" 2. Thêm tài khoản cho khách hàng");
         System.out.println(" 3. Hiển thị danh sách khách hàng");
         System.out.println(" 4. Tìm theo CCCD");
         System.out.println(" 5. Tìm theo tên khách hàng");
         System.out.println(" 0. Thoát");
-        System.out.println("+----------+--------------------+----------+");
+        System.out.println(LINE);
         System.out.print("Chọn chức năng: ");
     }
 
-    public static void getScreen(Scanner sc) {
-        System.out.println("+----------+--------------------+----------+");
-        System.out.println("|  NGÂN HÀNG SỐ | " + AUTHOR + "@" + VERSION + "           |");
-        System.out.println("+----------+--------------------+----------+");
+    private static void run(Scanner sc) {
+        System.out.println(LINE);
+        System.out.println("|  NGAN HANG SO | " + AUTHOR + "@" + VERSION + "           |");
+        System.out.println(LINE);
         while (true) {
-
             menuScreen();
             int choice = getUserChoice(sc);
             switch (choice) {
                 case 1:
-                    handleCCCDInput(sc);
+                    handleAddCustomer(sc);
                     break;
                 case 2:
-                    handleAccount(sc);
+                    handleAddAccount(sc);
                     break;
                 case 3:
                     handleListCustomer();
@@ -60,54 +67,51 @@ public class Asm2 {
         }
     }
 
-    //Chức năng 1
-    private static void handleCCCDInput(Scanner scanner) {
-        Customer customer = new Customer();
+    // Chức năng 1: thêm khách hàng
+    private static void handleAddCustomer(Scanner sc) {
         System.out.print("Nhập tên khách hàng: ");
-        String name = scanner.nextLine();
-        customer.setName(name);
-        // Nhập CCCD
+        String name = sc.nextLine().trim();
+        while (name.isEmpty()) {
+            System.out.print("Tên không được để trống. Vui lòng nhập lại: ");
+            name = sc.nextLine().trim();
+        }
         while (true) {
-            System.out.print("Nhập số CCCD: ");
-            String cccd = scanner.nextLine().trim();
-
+            System.out.print("Nhập số CCCD (gõ 'No' để thoát): ");
+            String cccd = sc.nextLine().trim();
             if (cccd.equalsIgnoreCase("No")) {
-                System.out.println("Thoát chương trình!");
-                break;
+                System.out.println("Đã hủy thêm khách hàng.");
+                return;
             }
-
-            if (isValidCCCD(cccd)) {
-                // Nếu CCCD hợp lệ, thực hiện các chức năng tiếp theo
-                if (bank.isCustomerExisted(cccd)) {
-                    customer.setCustomerId(cccd);
-                    System.out.println("Đã thêm khách hàng " + customer.getCustomerId() + " vào danh sách");
-                    bank.addCustomer(customer);
-                    break;
-                } else {
-                    System.out.println("Số CCCD đã có trong hệ thống. Vui lòng nhập lại hoặc 'No' để thoát.");
-                }
+            if (!User.isValidCustomerId(cccd)) {
+                System.out.println("Số CCCD không hợp lệ. Vui lòng nhập lại hoặc 'No' để thoát.");
+            } else if (bank.isCustomerExisted(cccd)) {
+                System.out.println("Số CCCD đã có trong hệ thống. Vui lòng nhập lại hoặc 'No' để thoát.");
             } else {
-                System.out.println("Số CCCD không hơp lệ. Vui lòng nhập lại hoặc ‘No’ để thoát:");
+                Customer customer = new Customer();
+                customer.setName(name);
+                customer.setCustomerId(cccd);
+                bank.addCustomer(customer);
+                System.out.println("Đã thêm khách hàng " + cccd + " vào danh sách");
+                return;
             }
         }
     }
 
-    //chức năng 2
-    private static void handleAccount(Scanner sc) {
+    // Chức năng 2: thêm tài khoản cho khách hàng
+    private static void handleAddAccount(Scanner sc) {
         while (true) {
-            System.out.print("Nhập CCCD khách hàng: ");
-            String checkCCCD = sc.nextLine();
-            if (checkCCCD.equalsIgnoreCase("No")) {
-                System.out.println("Thoát chương trình!");
-                break;
+            System.out.print("Nhập CCCD khách hàng (gõ 'No' để thoát): ");
+            String cccd = sc.nextLine().trim();
+            if (cccd.equalsIgnoreCase("No")) {
+                System.out.println("Đã hủy thêm tài khoản.");
+                return;
             }
-            if (!bank.isCustomerExisted(checkCCCD)) {
-                Customer customer = bank.getCustomerById(checkCCCD);
+            Customer customer = bank.getCustomerById(cccd);
+            if (customer != null) {
                 handleAccountNumber(sc, customer);
-                break;
-            } else {
-                System.out.println("Số CCCD chưa có trong hệ thống. Vui lòng nhập lại hoặc 'No' để thoát. ");
+                return;
             }
+            System.out.println("Số CCCD chưa có trong hệ thống. Vui lòng nhập lại hoặc 'No' để thoát.");
         }
     }
 
@@ -115,105 +119,94 @@ public class Asm2 {
         while (true) {
             System.out.print("Nhập mã số tài khoản gồm 6 chữ số: ");
             String stk = sc.nextLine().trim();
-            if (isValidSTK(stk)) {
-                if (!isIsCheckStk(stk)) {
-                    handleEnterMoney(sc, stk, customer);
-                    break;
-                } else {
-                    System.out.println("Số tài khoản đã có trong hệ thống. Vui lòng nhập lại: ");
-                }
+            if (!Account.isValidAccountNumber(stk)) {
+                System.out.println("Số tài khoản không hợp lệ. Vui lòng nhập lại.");
+            } else if (bank.isAccountExisted(stk)) {
+                System.out.println("Số tài khoản đã có trong hệ thống. Vui lòng nhập lại.");
             } else {
-                System.out.println("Số tài khoản không hơp lệ. Vui lòng nhập lại. ");
+                handleEnterMoney(sc, stk, customer);
+                return;
             }
         }
     }
 
     private static void handleEnterMoney(Scanner sc, String stk, Customer customer) {
         while (true) {
+            System.out.print("Nhập số dư (>= 50.000đ): ");
+            String text = sc.nextLine().trim();
+            if (!isValidMoney(text)) {
+                System.out.println("Số dư không hợp lệ. Vui lòng nhập lại.");
+                continue;
+            }
             Account account = new Account();
             account.setAccountNumber(stk);
-            System.out.print("Nhập số dư: ");
-            String balance = getBalance(sc);
-            if (isValidMoney(balance)) {
-                account.setBalance(Double.parseDouble(balance));
-                bank.addAccount(customer.getCustomerId(), account);
-                customer.getBalance();
-                System.out.println("Đã thêm số tài khoản: " + stk + " với số dư là: " + (String.format("%,.0f", Double.parseDouble(balance)) + "đ") + " vào danh sách");
-                break;
-            } else {
-                System.out.println("Số dư không hơp lệ. Vui lòng nhập lại. ");
+            account.setBalance(Double.parseDouble(text));
+            if (bank.addAccount(customer.getCustomerId(), account)) {
+                System.out.println("Đã thêm số tài khoản: " + stk + " với số dư là: "
+                        + String.format("%,.0f", account.getBalance()) + "đ vào danh sách");
             }
+            return;
         }
     }
 
-    private static boolean isIsCheckStk(String stk) {
-        boolean isCheckStk = false;
-        for (int i = 0; i < bank.getCustomers().size(); i++) {
-            Customer cus = bank.getCustomers().get(i);
-            for (int j = 0; j < cus.getAccounts().size(); j++) {
-                Account acc = cus.getAccounts().get(j);
-                if (acc.getAccountNumber().equals(stk)) {
-                    isCheckStk = true;
-                    break;
-                }
-            }
-        }
-        return isCheckStk;
-    }
-
-    //chức năng 3
+    // Chức năng 3: hiển thị danh sách khách hàng
     private static void handleListCustomer() {
-        if (!bank.getCustomers().isEmpty()) {
-            for (Customer cus : bank.getCustomers()) {
-                cus.displayInformation();
-            }
-        } else {
+        if (bank.getCustomers().isEmpty()) {
             System.out.println("Danh sách khách hàng trống!");
+            return;
         }
-
+        for (Customer customer : bank.getCustomers()) {
+            customer.displayInformation();
+        }
     }
 
-    //chức năng 4
+    // Chức năng 4: tìm chính xác theo CCCD
     private static void handleCustomerByCCCD(Scanner sc) {
         while (true) {
-            System.out.print("Nhập CCCD khách hàng: ");
-            String checkCCCD = sc.nextLine();
-            if (!bank.isCustomerExisted(checkCCCD)) {
-                Customer customer = bank.getCustomerById(checkCCCD);
-                customer.displayInformation();
-                break;
-            } else {
-                System.out.println("Số CCCD chưa có trong hệ thống. Vui lòng nhập lại. ");
+            System.out.print("Nhập CCCD khách hàng (gõ 'No' để thoát): ");
+            String cccd = sc.nextLine().trim();
+            if (cccd.equalsIgnoreCase("No")) {
+                return;
             }
+            Customer customer = bank.getCustomerById(cccd);
+            if (customer != null) {
+                customer.displayInformation();
+                return;
+            }
+            System.out.println("Số CCCD chưa có trong hệ thống. Vui lòng nhập lại hoặc 'No' để thoát.");
         }
     }
 
-    //chức năng 5
+    // Chức năng 5: tìm gần đúng theo tên, hiển thị tất cả khách hàng khớp
     private static void handleCustomerByName(Scanner sc) {
         while (true) {
-            System.out.print("Nhập tên khách hàng: ");
-            String searchName = sc.nextLine();
+            System.out.print("Nhập tên khách hàng (gõ 'No' để thoát): ");
+            String keyword = sc.nextLine().trim();
+            if (keyword.equalsIgnoreCase("No")) {
+                return;
+            }
+            if (keyword.isEmpty()) {
+                System.out.println("Từ khóa không được để trống. Vui lòng nhập lại.");
+                continue;
+            }
             boolean found = false;
             for (Customer customer : bank.getCustomers()) {
-                if (customer.getName().toLowerCase().contains(searchName.toLowerCase())) {
+                if (customer.getName().toLowerCase().contains(keyword.toLowerCase())) {
                     customer.displayInformation();
                     found = true;
-                    break;
                 }
             }
-
             if (found) {
-                break;
-            } else {
-                System.out.println("Không tìm thấy khách hàng phù hợp.");
+                return;
             }
+            System.out.println("Không tìm thấy khách hàng phù hợp.");
         }
     }
 
     private static int getUserChoice(Scanner scanner) {
         while (true) {
             try {
-                return Integer.parseInt(scanner.nextLine());
+                return Integer.parseInt(scanner.nextLine().trim());
             } catch (NumberFormatException e) {
                 System.out.println("Dữ liệu không hợp lệ. Vui lòng nhập lại.");
                 System.out.print("Chọn chức năng: ");
@@ -221,26 +214,10 @@ public class Asm2 {
         }
     }
 
-    private static String getBalance(Scanner scanner) {
-        while (true) {
-            try {
-                return scanner.nextLine();
-            } catch (NumberFormatException e) {
-                System.out.println("Dữ liệu không hợp lệ. Vui lòng nhập lại.");
-                System.out.print("Chọn chức năng: ");
-            }
-        }
-    }
-
-    private static boolean isValidCCCD(String cccd) {
-        return cccd.length() == 12 && cccd.matches("\\d{12}");
-    }
-
-    private static boolean isValidSTK(String cccd) {
-        return cccd.length() == 6 && cccd.matches("\\d{6}");
-    }
-
-    private static boolean isValidMoney(String money) {
-        return Double.parseDouble(money) >= 50000 && money.matches("\\d+");
+    /**
+     * Số dư phải là số nguyên không âm và >= 50.000đ. Kiểm tra định dạng trước khi parse.
+     */
+    static boolean isValidMoney(String money) {
+        return money != null && money.matches("\\d{1,15}") && Double.parseDouble(money) >= MIN_BALANCE;
     }
 }

@@ -4,36 +4,41 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Customer extends User {
-    private final List<Account> accounts;
+    private final List<Account> accounts = new ArrayList<>();
 
     public Customer() {
-        this.accounts = new ArrayList<>();
     }
 
     public List<Account> getAccounts() {
         return accounts;
     }
 
-    public boolean isPremiumCustomer() {
-        // Kiểm tra nếu ít nhất một tài khoản của khách hàng là premium
-        boolean isAccountPremium = false;
-        for (Account account : getAccounts()) {
-            if (account.isAccountPremium()) {
-                isAccountPremium = true;
+    /**
+     * Khách hàng là premium nếu có ít nhất một tài khoản premium.
+     */
+    public boolean isPremiumAccount() {
+        for (Account account : accounts) {
+            if (account.isPremiumAccount()) {
+                return true;
             }
         }
-        return isAccountPremium;
+        return false;
     }
 
-    public void addAccount(Account newAccount) {
-        // Kiểm tra nếu tài khoản chưa tồn tại
+    /**
+     * Chỉ thêm tài khoản khi số tài khoản chưa tồn tại.
+     *
+     * @return true nếu thêm thành công
+     */
+    public boolean addAccount(Account newAccount) {
         for (Account account : accounts) {
             if (account.getAccountNumber().equals(newAccount.getAccountNumber())) {
                 System.out.println("Tài khoản đã tồn tại!");
-                return;
+                return false;
             }
         }
         accounts.add(newAccount);
+        return true;
     }
 
     public double getBalance() {
@@ -45,14 +50,13 @@ public class Customer extends User {
     }
 
     public void displayInformation() {
-        System.out.printf("%-12s | %20s | %7s | %20s%n", getCustomerId(), getName(), (isPremiumCustomer() ? "Premium":"Normal" ), (String.format("%,.0f", getBalance()) + "đ"));
-        System.out.println("Danh sách tài khoản:");
+        System.out.printf("%-12s | %20s | %7s | %20s%n", getCustomerId(), getName(),
+                (isPremiumAccount() ? "Premium" : "Normal"), String.format("%,.0f", getBalance()) + "đ");
         int idx = 1;
         for (Account account : accounts) {
             System.out.printf("%-5s", idx);
-            System.out.printf(account.toString());
+            System.out.println(account);
             idx++;
         }
     }
 }
-

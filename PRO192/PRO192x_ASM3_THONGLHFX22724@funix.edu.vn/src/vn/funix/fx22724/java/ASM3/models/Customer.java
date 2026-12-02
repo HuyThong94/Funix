@@ -4,53 +4,49 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Customer extends User {
-    private static List<Account> accounts;
+    private List<Account> accounts = new ArrayList<>();
 
     public Customer() {
         super();
-        accounts = new ArrayList<>();
     }
 
     public Customer(String name, String customerId) {
         super(name, customerId);
-        accounts = new ArrayList<>();
     }
 
-    public Customer(String name, String customerId, List<Account> accountLst) {
-        super(name, customerId);
-        accounts = accountLst;
-    }
-
-    public void setAccounts(List<Account> accountLst) {
-        accounts = accountLst;
-    }
-
-    public static List<Account> getAccounts() {
+    public List<Account> getAccounts() {
         return accounts;
     }
 
-    public static boolean isCustomerPremium() {
-        // Kiểm tra nếu ít nhất một tài khoản của khách hàng là premium
-        boolean isAccountPremium = false;
-        if (accounts != null) {
-            for (Account account : accounts) {
-                if (account.isAccountPremium()) {
-                    isAccountPremium = true;
-                }
-            }
-        }
-        return isAccountPremium;
+    public void setAccounts(List<Account> accounts) {
+        this.accounts = accounts != null ? accounts : new ArrayList<>();
     }
 
-    public void addAccount(Account newAccount) {
-        // Kiểm tra nếu tài khoản chưa tồn tại
+    /**
+     * Khách hàng là premium nếu có ít nhất một tài khoản premium.
+     */
+    public boolean isCustomerPremium() {
+        for (Account account : accounts) {
+            if (account.isAccountPremium()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Chỉ thêm tài khoản khi số tài khoản chưa tồn tại.
+     *
+     * @return true nếu thêm thành công
+     */
+    public boolean addAccount(Account newAccount) {
         for (Account account : accounts) {
             if (account.getAccountNumber().equals(newAccount.getAccountNumber())) {
-                System.out.println("Tài khoản đã tồn tại!");
-                return;
+                return false;
             }
         }
         accounts.add(newAccount);
+        return true;
     }
 
     public double getTotalAccountBalance() {
@@ -62,14 +58,13 @@ public class Customer extends User {
     }
 
     public void displayInformation() {
-        System.out.printf("%-12s | %20s | %7s | %20s%n", getCustomerId(), getName(), (isCustomerPremium() ? "Premium" : "Normal"), (String.format("%,.0f", getTotalAccountBalance()) + "đ"));
-        System.out.println("Danh sách tài khoản:");
+        System.out.printf("%-12s | %20s | %7s | %20s%n", getCustomerId(), getName(),
+                (isCustomerPremium() ? "Premium" : "Normal"), String.format("%,.0f", getTotalAccountBalance()) + "đ");
         int idx = 1;
         for (Account account : accounts) {
             System.out.printf("%-5s", idx);
-            System.out.printf(account.toString());
+            System.out.println(account);
             idx++;
         }
     }
 }
-

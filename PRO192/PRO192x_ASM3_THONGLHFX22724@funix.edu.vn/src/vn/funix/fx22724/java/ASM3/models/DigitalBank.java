@@ -1,38 +1,39 @@
 package vn.funix.fx22724.java.ASM3.models;
 
-
-import java.util.ArrayList;
-import java.util.List;
-
 public class DigitalBank extends Bank {
-    private final List<DigitalCustomer> customers = new ArrayList<>();
 
-    public void addCustomer(String customerId, String name, List<Account> accounts) {
-        if (getCustomerById(customerId) != null) {
+    /**
+     * Tạo khách hàng mới cho ngân hàng. Bỏ qua nếu CCCD không hợp lệ hoặc đã tồn tại.
+     */
+    public boolean addCustomer(String customerId, String name) {
+        if (!User.validateCustomerId(customerId)) {
+            System.out.println("Mã CCCD không hợp lệ! Phải là chuỗi 12 ký tự số.");
+            return false;
+        }
+        if (isCustomerExisted(customerId)) {
             System.out.println("Khách hàng đã tồn tại!");
-            return;
+            return false;
         }
-        customers.add(new DigitalCustomer(customerId, name, accounts));
+        getCustomers().add(new DigitalCustomer(customerId, name));
         System.out.println("Thêm khách hàng thành công!");
+        return true;
     }
 
+    /**
+     * @return khách hàng có CCCD tương ứng, hoặc null nếu không có trong ngân hàng.
+     */
+    @Override
     public DigitalCustomer getCustomerById(String customerId) {
-        for (DigitalCustomer customer : customers) {
-             if (customer.getCustomerId().equals(customerId)) {
-                return customer;
-            }
-        }
-        return null;
+        Customer customer = super.getCustomerById(customerId);
+        return customer instanceof DigitalCustomer ? (DigitalCustomer) customer : null;
     }
 
-    public void withdraw(String customerId, String accountNumber, double amount) {
+    public boolean withdraw(String customerId, String accountNumber, double amount) {
         DigitalCustomer customer = getCustomerById(customerId);
         if (customer == null) {
             System.out.println("Khách hàng không tồn tại!");
-            return;
+            return false;
         }
-        customer.withdraw(accountNumber, amount);
+        return customer.withdraw(accountNumber, amount);
     }
-
 }
-

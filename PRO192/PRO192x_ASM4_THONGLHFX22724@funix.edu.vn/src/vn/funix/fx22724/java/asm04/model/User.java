@@ -1,5 +1,7 @@
 package vn.funix.fx22724.java.asm04.model;
 
+import vn.funix.fx22724.java.asm04.common.CommonValid;
+
 import java.io.Serializable;
 
 public class User implements Serializable {
@@ -9,7 +11,11 @@ public class User implements Serializable {
 
     public User(){}
 
+    /**
+     * @throws vn.funix.fx22724.java.asm04.common.CustomerIdNotValidException nếu CCCD không hợp lệ
+     */
     public User(String name, String customerId) {
+        CommonValid.validateCustomerId(customerId);
         this.name = name;
         this.customerId = customerId;
     }
@@ -24,11 +30,8 @@ public class User implements Serializable {
         return customerId;
     }
     public void setCustomerId(String customerId) {
-        if(customerId.length() == 12 && customerId.matches("\\d{12}")){
-            this.customerId = customerId;
-        }else{
-            System.out.println("Mã CCCD không hợp lệ! Phải là chuỗi 12 ký tự số.");
-        }
+        CommonValid.validateCustomerId(customerId); // ném CustomerIdNotValidException nếu sai
+        this.customerId = customerId;
     }
 
 }

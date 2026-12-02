@@ -1,13 +1,11 @@
 package vn.funix.fx22724.java.ASM3.models;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.UUID;
 
 public class Transaction {
-    private String id;
+    private final String id;
     private String accountNumber;
-    private double amount;
+    private final double amount;
     private String time;
     private boolean status;
 
@@ -16,12 +14,13 @@ public class Transaction {
         this.accountNumber = accountNumber;
         this.amount = amount;
         this.status = status;
-        this.time = new SimpleDateFormat("yyyy/MM/dd HH:mm:ss").format(new Date());
+        this.time = Account.getDateTime();
     }
 
     public String getId() {
         return id;
     }
+
     public double getAmount() {
         return amount;
     }
@@ -50,4 +49,3 @@ public class Transaction {
         this.status = status;
     }
 }
-

@@ -32,7 +32,9 @@ public class Bank {
     public List<Customer> getCustomers() {
         return customers;
     }
-    public void setCustomers(List<Customer> customers) {}
+    public void setCustomers(List<Customer> customers) {
+        this.customers = customers != null ? customers : new ArrayList<>();
+    }
 }
 
 

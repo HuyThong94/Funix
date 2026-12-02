@@ -27,8 +27,18 @@ public class Transaction implements Serializable {
         return accountNumber;
     }
 
+    public String getType() {
+        return type;
+    }
+
+    public boolean isStatus() {
+        return status;
+    }
+
+    @Override
     public String toString() {
-        return "";
+        return String.format("[GD] %s | %,.0fđ | %s | %s | %s",
+                accountNumber, amount, time, type, status ? "SUCCESS" : "FAILED");
     }
 
     public String getId() {

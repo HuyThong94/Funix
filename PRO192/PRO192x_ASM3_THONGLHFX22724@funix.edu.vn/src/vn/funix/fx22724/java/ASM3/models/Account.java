@@ -1,22 +1,26 @@
 package vn.funix.fx22724.java.ASM3.models;
 
-import vn.funix.fx22724.java.ASM3.models.Transaction;
-
-import java.util.ArrayList;
-import java.util.List;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 
 public class Account {
     private String accountNumber;
     private double balance;
-    private List<Transaction> transactions = new ArrayList<>();
+    private final List<Transaction> transactions = new ArrayList<>();
     private String typeAccount;
 
     public Account() {
     }
 
+    /**
+     * @throws IllegalArgumentException nếu số tài khoản không phải chuỗi 6 chữ số
+     */
     public Account(String accountNumber, double balance, String typeAccount) {
+        if (!validateAccount(accountNumber)) {
+            throw new IllegalArgumentException("Số tài khoản không hợp lệ! Phải là chuỗi 6 ký tự số.");
+        }
         this.accountNumber = accountNumber;
         this.balance = balance;
         this.typeAccount = typeAccount;
@@ -35,12 +39,17 @@ public class Account {
     }
 
     public void setAccountNumber(String accountNumber) {
-        // Kiểm tra nếu accountNumber có 6 ký tự số
-        if (accountNumber != null && accountNumber.matches("\\d{6}")) {
-            this.accountNumber = accountNumber;
-        } else {
-            System.out.println("Số tài khoản không hợp lệ! Phải là chuỗi 6 ký tự số.");
+        if (!validateAccount(accountNumber)) {
+            throw new IllegalArgumentException("Số tài khoản không hợp lệ! Phải là chuỗi 6 ký tự số.");
         }
+        this.accountNumber = accountNumber;
+    }
+
+    /**
+     * Số tài khoản hợp lệ là chuỗi 6 chữ số.
+     */
+    public static boolean validateAccount(String accountNumber) {
+        return accountNumber != null && accountNumber.matches("\\d{6}");
     }
 
     public double getBalance() {
@@ -55,28 +64,35 @@ public class Account {
         return transactions;
     }
 
-    public void setTransactions(List<Transaction> transactions) {
-        this.transactions = transactions;
+    /**
+     * Tài khoản premium nếu số dư tối thiểu 10.000.000đ.
+     */
+    public boolean isAccountPremium() {
+        return balance >= 10_000_000;
     }
 
-    public boolean isAccountPremium() {
-        return balance >= 10000000;
+    public void logTransaction(double amount, boolean success) {
+        transactions.add(new Transaction(accountNumber, amount, success));
+    }
+
+    /**
+     * Thời điểm in trên biên lai: lấy đúng thời gian của giao dịch vừa ghi để biên lai và lịch sử khớp nhau.
+     */
+    protected String getReceiptTime() {
+        return transactions.isEmpty() ? getDateTime() : transactions.get(transactions.size() - 1).getTime();
+    }
+
+    /**
+     * Thời điểm hiện tại theo định dạng yyyy/MM/dd HH:mm:ss, dùng chung cho biên lai và lịch sử giao dịch.
+     */
+    public static String getDateTime() {
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss");
+        return LocalDateTime.now().format(formatter);
     }
 
     @Override
     public String toString() {
-        String balanceFormatted = String.format("%,.0f", getBalance()) + "đ";
-        return String.format(" %-5s | %32s %20s%n", getAccountNumber(), "", balanceFormatted);
-    }
-
-    public void logTransaction(double amount, boolean success) {
-        Transaction transaction = new Transaction(accountNumber, amount, success);
-        transactions.add(transaction);
-    }
-
-    public static String getDateTime() {
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
-        return LocalDateTime.now().format(formatter);
+        return String.format("%-6s | %-8s | %20s", getAccountNumber(), getTypeAccount(),
+                String.format("%,.0f", getBalance()) + "đ");
     }
 }
-

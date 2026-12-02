@@ -1,53 +1,61 @@
 package vn.funix.fx22724.java.ASM3;
 
-import vn.funix.fx22724.java.ASM3.models.*;
+import vn.funix.fx22724.java.ASM3.models.Account;
+import vn.funix.fx22724.java.ASM3.models.DigitalBank;
+import vn.funix.fx22724.java.ASM3.models.DigitalCustomer;
+import vn.funix.fx22724.java.ASM3.models.LoanAccount;
+import vn.funix.fx22724.java.ASM3.models.SavingsAccount;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 public class Asm3 {
     private static final String AUTHOR = "FX22724";
     private static final String VERSION = "v3.0.0";
+    private static final String LINE = "+----------+--------------------+----------+";
+    private static final double MIN_BALANCE = 50_000;
     private static final Scanner sc = new Scanner(System.in);
     private static final DigitalBank activeBank = new DigitalBank();
     private static final String CUSTOMER_ID = "042094005195";
     private static final String CUSTOMER_NAME = "Luong Huy Thong";
-    private static final List<Account> accounts = new ArrayList<>();
-    private static DigitalCustomer customer = new DigitalCustomer();
 
     public static void main(String[] args) {
-        activeBank.addCustomer(CUSTOMER_ID, CUSTOMER_NAME, accounts);
-        getScreen();
+        activeBank.addCustomer(CUSTOMER_ID, CUSTOMER_NAME);
+        try {
+            run();
+        } catch (NoSuchElementException e) {
+            System.out.println("\nKhông còn dữ liệu nhập vào. Chương trình kết thúc.");
+        }
     }
 
-    public static void menuScreen() {
+    private static void menuScreen() {
         System.out.println(" 1. Thông tin khách hàng");
         System.out.println(" 2. Thêm tài khoản ATM");
         System.out.println(" 3. Thêm tài khoản tín dụng");
         System.out.println(" 4. Rút tiền");
         System.out.println(" 5. Lịch sử giao dịch");
         System.out.println(" 0. Thoát");
-        System.out.println("+----------+--------------------+----------+");
+        System.out.println(LINE);
         System.out.print("Chọn chức năng: ");
     }
 
-    public static void getScreen() {
-        System.out.println("+----------+--------------------+----------+");
-        System.out.println("|  NGÂN HÀNG SỐ | " + AUTHOR + "@" + VERSION + "           |");
-        System.out.println("+----------+--------------------+----------+");
+    private static void run() {
+        System.out.println(LINE);
+        System.out.println("|  NGAN HANG SO | " + AUTHOR + "@" + VERSION + "           |");
+        System.out.println(LINE);
         while (true) {
             menuScreen();
             int choice = getUserChoice();
-            switch (choice){
+            switch (choice) {
                 case 1:
                     showCustomer();
                     break;
                 case 2:
-                    handleAddAccount("SAVINGS");
+                    handleAddSavingsAccount();
                     break;
                 case 3:
-                    handleAddAccount("LOAN");
+                    handleAddLoanAccount();
                     break;
                 case 4:
                     handleWithdrawMoney();
@@ -60,145 +68,131 @@ public class Asm3 {
                     return;
                 default:
                     System.out.println("Dữ liệu không hợp lệ. Vui lòng nhập lại.");
-                    break;
             }
         }
     }
 
-    //Chức năng 1
+    // Chức năng 1
     private static void showCustomer() {
-        customer = activeBank.getCustomerById(CUSTOMER_ID);
+        DigitalCustomer customer = activeBank.getCustomerById(CUSTOMER_ID);
         if (customer != null) {
             customer.displayInformation();
         }
     }
 
-    //chức năng 2, 3
-    private static void handleAddAccount(String type) {
+    /**
+     * Hỏi số tài khoản cho tới khi hợp lệ và chưa tồn tại trong ngân hàng.
+     */
+    private static String inputNewAccountNumber() {
         while (true) {
             System.out.print("Nhập mã số tài khoản gồm 6 chữ số: ");
             String accountNumber = sc.nextLine().trim();
-            if (validateAccount(accountNumber)) {
-                boolean isCheckAccountNumber = false;
-                DigitalCustomer cus = activeBank.getCustomerById(CUSTOMER_ID);
-                for (int j = 0; j < cus.getAccounts().size(); j++) {
-                    Account acc = cus.getAccounts().get(j);
-                    if (acc.getAccountNumber().equals(accountNumber)) {
-                        isCheckAccountNumber = true;
-                        break;
-                    }
-                }
-                if (!isCheckAccountNumber) {
-                    handleEnterMoney(accountNumber, type);
-                    break;
-                } else {
-                    System.out.println("Số tài khoản đã có trong hệ thống. Vui lòng nhập lại: ");
-                }
+            if (!Account.validateAccount(accountNumber)) {
+                System.out.println("Số tài khoản không hợp lệ. Vui lòng nhập lại.");
+            } else if (activeBank.isAccountExisted(accountNumber)) {
+                System.out.println("Số tài khoản đã có trong hệ thống. Vui lòng nhập lại.");
             } else {
-                System.out.println("Số tài khoản không hơp lệ. Vui lòng nhập lại. ");
+                return accountNumber;
             }
         }
     }
 
-    private static void handleEnterMoney(String accountNumber, String type) {
+    // Chức năng 2: thêm tài khoản ATM
+    private static void handleAddSavingsAccount() {
+        String accountNumber = inputNewAccountNumber();
+        double balance;
         while (true) {
-            DigitalCustomer customer = activeBank.getCustomerById(CUSTOMER_ID);
-            System.out.print("Nhập số tiền: ");
-            String balance = getBalance();
-
-            if (isValidMoney(balance)) {
-                if (type.equals("LOAN")) {
-                    customer.addAccount(new LoanAccount(accountNumber, Double.parseDouble(balance), type));
-                } else {
-                    customer.addAccount(new SavingsAccount(accountNumber, Double.parseDouble(balance), type));
-                }
-                System.out.println("Đã thêm số tài khoản: " + accountNumber + " với số dư là: " + (String.format("%,.0f", Double.parseDouble(balance)) + "đ") + " vào danh sách");
+            System.out.print("Nhập số dư ban đầu (>= 50.000đ): ");
+            String text = sc.nextLine().trim();
+            if (isValidMoney(text) && Double.parseDouble(text) >= MIN_BALANCE) {
+                balance = Double.parseDouble(text);
                 break;
-            }else{
-                System.out.println("Số dư không hơp lệ. Vui lòng nhập lại. ");
             }
+            System.out.println("Số dư không hợp lệ. Vui lòng nhập lại.");
+        }
+        if (activeBank.getCustomerById(CUSTOMER_ID).addAccount(new SavingsAccount(accountNumber, balance))) {
+            System.out.println("Đã thêm số tài khoản: " + accountNumber + " với số dư là: "
+                    + String.format("%,.0f", balance) + "đ vào danh sách");
         }
     }
 
-    //chức năng 4
+    // Chức năng 3: thêm tài khoản tín dụng (hạn mức cố định 100.000.000đ)
+    private static void handleAddLoanAccount() {
+        String accountNumber = inputNewAccountNumber();
+        if (activeBank.getCustomerById(CUSTOMER_ID).addAccount(new LoanAccount(accountNumber))) {
+            System.out.println("Đã thêm tài khoản tín dụng: " + accountNumber + " với hạn mức "
+                    + String.format("%,.0f", LoanAccount.LOAN_ACCOUNT_MAX_BALANCE) + "đ");
+        }
+    }
+
+    // Chức năng 4: rút tiền
     private static void handleWithdrawMoney() {
-        boolean isWithdraw;
-        DigitalCustomer digitalCustomer = activeBank.getCustomerById(CUSTOMER_ID);
-        List<Account> acc = digitalCustomer.getAccounts();
-        System.out.println("+----------+--------------------+----------+");
-        if (!acc.isEmpty()) {
-            while (true) {
-                showCustomer();
-                System.out.print("Chọn tài khoản: ");
-                int idx = getSTK();
-                if ((idx - 1) < acc.size()) {
-                    System.out.print("Nhập số tiền: ");
-                    double amount = Double.parseDouble(getBalance());
-
-                    activeBank.withdraw(CUSTOMER_ID, acc.get(idx - 1).getAccountNumber(), amount);
-//                    if (isWithdraw) {
-                    break;
-//                    }
-                } else {
-                    System.out.println("Dữ liệu không hợp lệ. Vui lòng nhập lại.");
-                }
-            }
-        } else {
-            System.out.println("Danh sách tài khoản của trống.");
+        DigitalCustomer customer = activeBank.getCustomerById(CUSTOMER_ID);
+        List<Account> accounts = customer.getAccounts();
+        if (accounts.isEmpty()) {
+            System.out.println("Danh sách tài khoản của khách hàng trống.");
+            return;
         }
+        customer.displayInformation();
+        int idx;
+        while (true) {
+            System.out.print("Chọn tài khoản (1-" + accounts.size() + ", 0 để quay lại): ");
+            idx = getNumber();
+            if (idx == 0) {
+                return;
+            }
+            if (idx >= 1 && idx <= accounts.size()) {
+                break;
+            }
+            System.out.println("Dữ liệu không hợp lệ. Vui lòng nhập lại.");
+        }
+        double amount;
+        while (true) {
+            System.out.print("Nhập số tiền: ");
+            String text = sc.nextLine().trim();
+            if (isValidMoney(text)) {
+                amount = Double.parseDouble(text);
+                break;
+            }
+            System.out.println("Số tiền không hợp lệ. Vui lòng nhập lại.");
+        }
+        activeBank.withdraw(CUSTOMER_ID, accounts.get(idx - 1).getAccountNumber(), amount);
     }
 
-    //chức năng 5
+    // Chức năng 5: lịch sử giao dịch
     private static void handleTransaction() {
-        System.out.println("+----------+--------------------+----------+");
-        customer = activeBank.getCustomerById(CUSTOMER_ID);
+        System.out.println(LINE);
+        DigitalCustomer customer = activeBank.getCustomerById(CUSTOMER_ID);
         if (customer != null) {
             customer.displayInformation();
             System.out.println();
             customer.displayTransactions();
         }
-
     }
 
     private static int getUserChoice() {
+        return getNumber("Chọn chức năng: ");
+    }
+
+    private static int getNumber() {
+        return getNumber("Nhập lại: ");
+    }
+
+    private static int getNumber(String retryPrompt) {
         while (true) {
             try {
-                return Integer.parseInt(sc.nextLine());
+                return Integer.parseInt(sc.nextLine().trim());
             } catch (NumberFormatException e) {
                 System.out.println("Dữ liệu không hợp lệ. Vui lòng nhập lại.");
-                System.out.print("Chọn chức năng: ");
+                System.out.print(retryPrompt);
             }
         }
     }
 
-    private static int getSTK() {
-        while (true) {
-            try {
-                return Integer.parseInt(sc.nextLine());
-            } catch (NumberFormatException e) {
-                System.out.println("Dữ liệu không hợp lệ. Vui lòng nhập lại.");
-                System.out.print("Chọn tài khoản: ");
-            }
-        }
-    }
-
-    private static String getBalance() {
-        while (true) {
-            try {
-                return sc.nextLine();
-            } catch (NumberFormatException e) {
-                System.out.println("Dữ liệu không hợp lệ. Vui lòng nhập lại.");
-                System.out.print("Chọn chức năng: ");
-            }
-        }
-    }
-
-    private static boolean validateAccount(String accountNumber) {
-        return accountNumber.length() == 6 && accountNumber.matches("\\d{6}");
-    }
-
-    private static boolean isValidMoney(String money) {
-        boolean validMoney = Double.parseDouble(money)>=50000 && money.matches("\\d+");
-        return validMoney;
+    /**
+     * Số tiền là chuỗi chữ số dương. Kiểm tra định dạng trước khi parse để không bị NumberFormatException.
+     */
+    static boolean isValidMoney(String money) {
+        return money != null && money.matches("\\d{1,15}") && Double.parseDouble(money) > 0;
     }
 }

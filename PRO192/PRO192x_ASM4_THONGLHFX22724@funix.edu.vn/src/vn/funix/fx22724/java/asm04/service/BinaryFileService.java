@@ -5,36 +5,46 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class BinaryFileService {
-    public static <T> List<T> readFile(String fileName) throws FileNotFoundException {
-        List<T> objects = new ArrayList<T>();
-        try(ObjectInputStream file = new ObjectInputStream(new BufferedInputStream(new FileInputStream(fileName)))){
-            boolean eof = false;
-            while (!eof) {
-                try{
-                    T object = (T) file.readObject();
-                    objects.add(object);
-                }catch (EOFException e){
-                    eof = true;
+
+    /**
+     * Đọc toàn bộ object trong file nhị phân.
+     * File chưa tồn tại hoặc rỗng nghĩa là chưa có dữ liệu, trả về danh sách rỗng.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> List<T> readFile(String fileName) {
+        List<T> objects = new ArrayList<>();
+        File file = new File(fileName);
+        if (!file.exists() || file.length() == 0) {
+            return objects;
+        }
+        try (ObjectInputStream in = new ObjectInputStream(new BufferedInputStream(new FileInputStream(file)))) {
+            while (true) {
+                try {
+                    objects.add((T) in.readObject());
+                } catch (EOFException e) {
+                    break;
                 }
             }
-        }catch (EOFException e){
+        } catch (EOFException e) {
             return new ArrayList<>();
-        }catch (IOException io){
-//            System.out.println("Io Exception" + io.getMessage());
-            System.out.println("Tệp không tồn tại");
-        }catch (ClassNotFoundException e){
-            System.out.println("ClassNotFoundException" + e.getMessage());
+        } catch (IOException e) {
+            System.out.println("Không đọc được tệp " + fileName + ": " + e.getMessage());
+        } catch (ClassNotFoundException e) {
+            System.out.println("Dữ liệu trong tệp " + fileName + " không đúng định dạng: " + e.getMessage());
         }
         return objects;
     }
 
-    public static <T> void writeFile(String fileName, List<T> objects){
-        try(ObjectOutputStream file = new ObjectOutputStream(new BufferedOutputStream(new FileOutputStream(fileName)))){
-            for(T object : objects){
-                file.writeObject(object);
+    public static <T> void writeFile(String fileName, List<T> objects) throws IOException {
+        File file = new File(fileName);
+        File parent = file.getAbsoluteFile().getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw new IOException("Không tạo được thư mục " + parent);
+        }
+        try (ObjectOutputStream out = new ObjectOutputStream(new BufferedOutputStream(new FileOutputStream(file)))) {
+            for (T object : objects) {
+                out.writeObject(object);
             }
-        }catch (IOException e){
-            e.printStackTrace();
         }
     }
 }

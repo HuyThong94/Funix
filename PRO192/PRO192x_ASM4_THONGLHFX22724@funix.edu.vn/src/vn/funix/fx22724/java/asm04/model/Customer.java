@@ -11,190 +11,250 @@ import java.util.Scanner;
 
 public class Customer extends User implements Serializable {
     private static final long serialVersionUID = 1L;
-    private List<Account> accounts;
+    // Danh sách tài khoản chỉ là bộ nhớ đệm, dữ liệu thật nằm trong accounts.dat
+    private transient List<Account> accounts = new ArrayList<>();
 
     public Customer() {
         super();
-        accounts = new ArrayList<>();
     }
 
     public Customer(String name, String customerId) {
         super(name, customerId);
-        accounts = new ArrayList<>();
     }
 
+    /**
+     * Khởi tạo từ một dòng trong file text, thứ tự cột: customerId, name.
+     */
     public Customer(List<String> values) {
-        this(values.get(0), values.get(1));
+        this(values.get(1).trim(), values.get(0).trim());
     }
 
     public void setAccounts(List<Account> accounts) {
         this.accounts = accounts;
     }
 
+    /**
+     * Lấy các account của khách hàng này từ file (stream.filter theo customerId).
+     * Mỗi lần gọi sẽ làm mới danh sách nên không bị trùng lặp.
+     */
     public List<Account> getAccounts() {
-        List<Account> lstAccount = AccountDao.list();
-        if (!lstAccount.isEmpty()) {
-            for (Account account : lstAccount) {
-                if (account.getCustomerId().equals(this.getCustomerId())) {
-                    accounts.add(account);
-                }
-            }
-        }
+        List<Account> result = new ArrayList<>();
+        AccountDao.list().stream()
+                .filter(account -> getCustomerId() != null && getCustomerId().equals(account.getCustomerId()))
+                .forEach(result::add);
+        accounts = result;
         return accounts;
     }
 
     public boolean isCustomerPremium() {
-        // Kiểm tra nếu ít nhất một tài khoản của khách hàng là premium
-        boolean isAccountPremium = false;
-        List<Account> accounts = getAccounts();
-        if (!accounts.isEmpty()) {
-            for (Account account : accounts) {
-                if (account.isAccountPremium()) {
-                    isAccountPremium = true;
-                }
+        // Khách hàng là premium nếu có ít nhất một tài khoản premium
+        for (Account account : getAccounts()) {
+            if (account.isAccountPremium()) {
+                return true;
             }
         }
-        return isAccountPremium;
+        return false;
     }
 
-    public void addAccount(Account newAccount) {
-        // Kiểm tra nếu tài khoản chưa tồn tại
-        List<Account> accountLst = getAccounts();
+    /**
+     * Chỉ thêm khi số tài khoản chưa tồn tại trong hệ thống.
+     *
+     * @return true nếu tài khoản đã được lưu vào file thành công
+     */
+    public boolean addAccount(Account newAccount) {
         List<Account> accountList = AccountDao.list();
-        for (Account account : accountLst) {
+        for (Account account : accountList) {
             if (account.getAccountNumber().equals(newAccount.getAccountNumber())) {
                 System.out.println("Tài khoản đã tồn tại!");
-                return;
+                return false;
             }
         }
         newAccount.setCustomerId(getCustomerId());
         accountList.add(newAccount);
         try {
             AccountDao.save(accountList);
-            System.out.println("tạo tài khoản thành công");
+            System.out.println("Tạo tài khoản thành công");
+            return true;
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            System.out.println("Không thể lưu tài khoản: " + e.getMessage());
+            return false;
         }
     }
 
     public double getTotalAccountBalance() {
         double totalBalance = 0;
-        for (Account account : accounts) {
+        for (Account account : getAccounts()) {
             totalBalance += account.getBalance();
         }
         return totalBalance;
     }
 
-    public void displayInformation() {
-        System.out.printf("%-12s | %20s | %7s | %20s%n", getCustomerId(), getName(), (isCustomerPremium() ? "Premium" : "Normal"), (String.format("%,.2f", getTotalAccountBalance()) + "đ"));
-        int idx = 1;
-        if (!accounts.isEmpty()) {
-            for (Account account : accounts) {
-                System.out.printf("%-5s", idx);
-                System.out.printf(account.toString());
-                idx++;
-            }
+    private void displayHeader(List<Account> accountList) {
+        boolean premium = false;
+        double total = 0;
+        for (Account account : accountList) {
+            premium |= account.isAccountPremium();
+            total += account.getBalance();
         }
+        System.out.printf("%-12s | %20s | %7s | %20s%n", getCustomerId(), getName(),
+                (premium ? "Premium" : "Normal"), String.format("%,.0f", total) + "đ");
+    }
 
+    public void displayInformation() {
+        List<Account> accountList = getAccounts();
+        displayHeader(accountList);
+        int idx = 1;
+        for (Account account : accountList) {
+            System.out.printf("%-5s", idx);
+            System.out.print(account);
+            idx++;
+        }
     }
 
     public Account getAccountByAccountNumber(List<Account> accounts, String accountNumber) {
-        if (!accounts.isEmpty()) {
-            for (Account account : accounts) {
-                if (account.getAccountNumber().equals(accountNumber)) {
-                    return account;
-                }
+        if (accounts == null || accountNumber == null) {
+            return null;
+        }
+        for (Account account : accounts) {
+            if (account.getAccountNumber().equals(accountNumber)) {
+                return account;
             }
         }
         return null;
     }
 
     public void displayTransactionInformation() {
+        List<Account> accountList = getAccounts();
+        displayHeader(accountList);
+        if (accountList.isEmpty()) {
+            System.out.println("Khách hàng chưa có tài khoản nào, chưa có giao dịch.");
+            return;
+        }
         int idx = 1;
-        System.out.printf("%-12s | %20s | %7s | %20s%n", getCustomerId(), getName(), (isCustomerPremium() ? "Premium" : "Normal"), (String.format("%,.2f", getTotalAccountBalance()) + "đ"));
-        if (!accounts.isEmpty()) {
-            for (Account account : accounts) {
-                System.out.printf("%-5s", idx);
-                System.out.printf(account.toString());
-                idx++;
+        for (Account account : accountList) {
+            System.out.printf("%-5s", idx);
+            System.out.print(account);
+            idx++;
+        }
+        for (Account account : accountList) {
+            System.out.println("Lịch sử giao dịch tài khoản " + account.getAccountNumber() + ":");
+            account.displayTransactionsList();
+        }
+    }
+
+    /**
+     * Nhập số tiền, lặp lại cho tới khi số tiền thỏa điều kiện rút/chuyển của tài khoản
+     * (bội số 10.000đ, hạn mức, số dư còn lại...).
+     *
+     * @return số tiền hợp lệ, hoặc null nếu người dùng gõ "exit" để hủy
+     */
+    private Double inputAmount(Scanner scanner, String prompt, SavingsAccount account) {
+        while (true) {
+            System.out.print(prompt + " (exit để hủy): ");
+            String text = scanner.nextLine().trim();
+            if (text.equalsIgnoreCase("exit")) {
+                System.out.println("Đã hủy giao dịch.");
+                return null;
             }
-            for (Account account : accounts) {
-                account.displayTransactionsList();
+            if (!CommonValid.isValidMoneyTranfers(text) || Double.parseDouble(text) <= 0) {
+                System.out.println("Số tiền không hợp lệ. Vui lòng nhập lại.");
+            } else if (account.isAccepted(Double.parseDouble(text))) {
+                return Double.parseDouble(text);
             }
         }
     }
 
     public void withdraw(Scanner scanner) {
-        List<Account> accounts = getAccounts();
-        if (!accounts.isEmpty()) {
-            Account account;
-            double amount;
-            do {
-                System.out.println("Nhập số tài khoản: ");
-                String stk = scanner.nextLine();
-                if (CommonValid.isValidAccountNumber(stk)) {
-                    account = getAccountByAccountNumber(accounts, stk);
-                } else {
-                    System.out.println("Số tài khoản không hơp lệ. Vui lòng nhập lại.");
-                    account = null;
-                }
-            } while (account == null);
-            do {
-                System.out.println("Nhập số tiền rút: ");
-                amount = Double.parseDouble(scanner.nextLine());
-            } while (amount <= 0);
-            if (account instanceof SavingsAccount) {
-                ((SavingsAccount) account).withdraw(amount);
-            }
-        } else {
+        List<Account> accountList = getAccounts();
+        if (accountList.isEmpty()) {
             System.out.println("Khách hàng không có tài khoản nào, thao tác không thành công");
+            return;
+        }
+        Account account;
+        do {
+            System.out.print("Nhập số tài khoản: ");
+            String stk = scanner.nextLine().trim();
+            if (CommonValid.isValidAccountNumber(stk)) {
+                account = getAccountByAccountNumber(accountList, stk);
+                if (account == null) {
+                    System.out.println("Tài khoản không tồn tại. Vui lòng nhập lại.");
+                }
+            } else {
+                System.out.println("Số tài khoản không hợp lệ. Vui lòng nhập lại.");
+                account = null;
+            }
+        } while (account == null);
+
+        SavingsAccount savings = SavingsAccount.fromAccount(account);
+        Double amount = inputAmount(scanner, "Nhập số tiền rút", savings);
+        if (amount != null) {
+            savings.withdraw(amount);
         }
     }
 
-    public void transfers(Scanner scanner) {
-        List<Account> accounts = AccountDao.list();
-        if (!accounts.isEmpty()) {
-            double amount;
-            Account accountSend;
-            Account accountReveive;
-            do {
-                System.out.println("Nhập số tài khoản: ");
-                String stk = scanner.nextLine();
-                if (CommonValid.isValidAccountNumber(stk)) {
-                    accountSend = getAccountByAccountNumber(accounts, stk);
-                } else {
-                    System.out.println("Số tài khoản không hơp lệ. Vui lòng nhập lại.");
-                    accountSend = null;
-                }
-            } while (accountSend == null);
-            do {
-                System.out.println("Nhập số tài khoản nhận( exit để thoát): ");
-                String reveiveAccountNumber = scanner.nextLine();
-                if (reveiveAccountNumber.equalsIgnoreCase("exit")) {
-                    System.out.println("Thoát chương trình!");
-                    accountReveive = null;
-                    break;
-                }
-                if (CommonValid.isValidAccountNumber(reveiveAccountNumber)) {
-                    accountReveive = getAccountByAccountNumber(accounts, reveiveAccountNumber);
-                    Customer customerReveive = accountReveive.getCustomer();
-                    System.out.println("Gửi tiền đến tài khoản: " + reveiveAccountNumber + " | " + customerReveive.getName());
-                } else {
-                    System.out.println("Số tài khoản không hơp lệ. Vui lòng nhập lại. ");
-                    accountReveive = null;
-                }
-            } while (accountReveive == null);
-            do {
-                System.out.println("Nhập số tiền chuyển: ");
-                amount = Double.parseDouble(scanner.nextLine());
-            } while (amount <= 0);
-            if (accountSend instanceof SavingsAccount && accountReveive instanceof SavingsAccount) {
-                ((SavingsAccount) accountSend).transfers(amount, accountReveive);
-            }
-        } else {
+    public void transfer(Scanner scanner) {
+        List<Account> myAccounts = getAccounts();
+        if (myAccounts.isEmpty()) {
             System.out.println("Khách hàng không có tài khoản nào, thao tác không thành công");
+            return;
         }
-    }
+        // Tài khoản gửi phải thuộc khách hàng này
+        Account accountSend;
+        do {
+            System.out.print("Nhập số tài khoản gửi: ");
+            String stk = scanner.nextLine().trim();
+            if (CommonValid.isValidAccountNumber(stk)) {
+                accountSend = getAccountByAccountNumber(myAccounts, stk);
+                if (accountSend == null) {
+                    System.out.println("Tài khoản không tồn tại. Vui lòng nhập lại.");
+                }
+            } else {
+                System.out.println("Số tài khoản không hợp lệ. Vui lòng nhập lại.");
+                accountSend = null;
+            }
+        } while (accountSend == null);
 
+        // Tài khoản nhận có thể thuộc bất kỳ khách hàng nào, nhưng không được trùng tài khoản gửi
+        List<Account> allAccounts = AccountDao.list();
+        Account accountReceive;
+        do {
+            System.out.print("Nhập số tài khoản nhận (exit để thoát): ");
+            String receiveNumber = scanner.nextLine().trim();
+            if (receiveNumber.equalsIgnoreCase("exit")) {
+                System.out.println("Đã hủy chuyển tiền.");
+                return;
+            }
+            accountReceive = null;
+            if (!CommonValid.isValidAccountNumber(receiveNumber)) {
+                System.out.println("Số tài khoản không hợp lệ. Vui lòng nhập lại.");
+            } else if (receiveNumber.equals(accountSend.getAccountNumber())) {
+                System.out.println("Tài khoản nhận không được trùng tài khoản gửi.");
+            } else {
+                accountReceive = getAccountByAccountNumber(allAccounts, receiveNumber);
+                if (accountReceive == null) {
+                    System.out.println("Tài khoản không tồn tại. Vui lòng nhập lại.");
+                } else {
+                    Customer receiver = accountReceive.getCustomer();
+                    System.out.println("Gửi tiền đến tài khoản: " + receiveNumber
+                            + (receiver != null ? " | " + receiver.getName() : ""));
+                }
+            }
+        } while (accountReceive == null);
+
+        // Kiểm tra điều kiện chuyển ngay khi nhập số tiền, trước bước xác nhận Y/N
+        SavingsAccount sender = SavingsAccount.fromAccount(accountSend);
+        Double amount = inputAmount(scanner, "Nhập số tiền chuyển", sender);
+        if (amount == null) {
+            return;
+        }
+
+        System.out.print("Xác nhận thực hiện chuyển " + String.format("%,.0f", amount)
+                + "đ từ " + accountSend.getAccountNumber() + " đến " + accountReceive.getAccountNumber()
+                + " (Y/N): ");
+        if (!scanner.nextLine().trim().equalsIgnoreCase("Y")) {
+            System.out.println("Đã hủy chuyển tiền.");
+            return;
+        }
+        sender.transfer(SavingsAccount.fromAccount(accountReceive), amount);
+    }
 }
-

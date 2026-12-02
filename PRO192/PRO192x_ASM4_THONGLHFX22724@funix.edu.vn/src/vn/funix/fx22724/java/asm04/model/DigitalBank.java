@@ -1,7 +1,6 @@
 package vn.funix.fx22724.java.asm04.model;
 
-
-import vn.funix.fx22724.java.asm04.Asm4;
+import vn.funix.fx22724.java.asm04.common.CustomerIdNotValidException;
 import vn.funix.fx22724.java.asm04.dao.CustomerDao;
 import vn.funix.fx22724.java.asm04.service.TextFileService;
 
@@ -23,26 +22,38 @@ public class DigitalBank extends Bank {
         }
     }
 
+    /**
+     * Đọc khách hàng từ file text (mỗi dòng: customerId,name), bỏ qua dòng sai định dạng,
+     * thiếu tên, CCCD không hợp lệ hoặc đã tồn tại, rồi lưu vào customers.dat.
+     */
     public void addCustomers(String fileName) {
-        List<Customer> newCustomers = new ArrayList<>();
+        List<List<String>> rows = TextFileService.readFile(fileName);
+        if (rows.isEmpty()) {
+            return;
+        }
         List<Customer> lstCustomers = CustomerDao.list();
-        List<List<String>> lstCustomer = TextFileService.readFile(fileName);
-        for (List<String> customerTxt : lstCustomer) {
-            Customer customer = new Customer(customerTxt);
-            boolean isExisted = false;
-            for (Customer cus : lstCustomers) {
-                if (cus.getCustomerId() != null && cus.getCustomerId().equals(customer.getCustomerId())) {
-                    isExisted = true;
-                    break;
-                }
+        List<Customer> newCustomers = new ArrayList<>();
+        for (List<String> row : rows) {
+            if (row.size() < 2 || row.get(1).trim().isEmpty()) {
+                System.out.println("Dòng dữ liệu thiếu mã CCCD hoặc tên, bỏ qua: " + String.join(",", row));
+                continue;
             }
-
-            if (isExisted) {
+            Customer customer;
+            try {
+                customer = new Customer(row);
+            } catch (CustomerIdNotValidException e) {
+                System.out.println("Mã CCCD " + row.get(0).trim() + " không hợp lệ, thêm khách hàng không thành công");
+                continue;
+            }
+            if (isCustomerExisted(lstCustomers, customer)) {
                 System.out.println("Khách hàng " + customer.getCustomerId() + " đã tồn tại, thêm khách hàng không thành công");
             } else {
-                lstCustomers.add(customer); // chỉ lưu KH mới
-                newCustomers.add(customer); // chỉ lưu KH mới
+                lstCustomers.add(customer);
+                newCustomers.add(customer);
             }
+        }
+        if (newCustomers.isEmpty()) {
+            return;
         }
         try {
             CustomerDao.save(lstCustomers);
@@ -50,61 +61,76 @@ public class DigitalBank extends Bank {
                 System.out.println("Đã thêm khách hàng " + c.getCustomerId() + " thành công");
             }
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            System.out.println("Không thể lưu danh sách khách hàng: " + e.getMessage());
         }
     }
 
-    public static void addSavingAccount(Scanner sc, String customerId) {
-
+    /**
+     * Tạo tài khoản ATM mới cho khách hàng, lưu vào accounts.dat và ghi giao dịch DEPOSIT ban đầu.
+     */
+    public void addSavingAccount(Scanner sc, String customerId) {
+        Customer customer = getCustomerById(CustomerDao.list(), customerId);
+        if (customer == null) {
+            System.out.println("Mã số khách hàng chưa có trong hệ thống.");
+            return;
+        }
+        SavingsAccount account = new SavingsAccount();
+        account.input(sc);
+        // Chỉ ghi giao dịch nạp tiền ban đầu khi tài khoản đã lưu thành công
+        if (customer.addAccount(account)) {
+            account.createTransaction(account.getBalance(), Account.getDateTime(), true, "DEPOSIT");
+        }
     }
 
     public void withdraw(Scanner sc, String customerId) {
-        List<Customer> lstCustomers = CustomerDao.list();
-        Customer customer = getCustomerById(lstCustomers, customerId);
+        Customer customer = getCustomerById(CustomerDao.list(), customerId);
+        if (customer == null) {
+            System.out.println("Mã số khách hàng chưa có trong hệ thống.");
+            return;
+        }
         customer.displayInformation();
         customer.withdraw(sc);
     }
 
-    public void tranfers(Scanner sc, String customerId) {
-        List<Customer> lstCustomers = CustomerDao.list();
-        Customer customer = getCustomerById(lstCustomers, customerId);
+    public void transfer(Scanner sc, String customerId) {
+        Customer customer = getCustomerById(CustomerDao.list(), customerId);
+        if (customer == null) {
+            System.out.println("Mã số khách hàng chưa có trong hệ thống.");
+            return;
+        }
         customer.displayInformation();
-        customer.transfers(sc);
+        customer.transfer(sc);
     }
 
+    /**
+     * @return true nếu số tài khoản của newAccount đã có trong danh sách.
+     */
     public boolean isAccountExisted(List<Account> accountList, Account newAccount) {
         String accountNumber = newAccount.getAccountNumber();
-        boolean isCheckStk = true;
         for (Account account : accountList) {
             if (account.getAccountNumber().equals(accountNumber)) {
-                isCheckStk = false;
-                break;
+                return true;
             }
         }
-        return isCheckStk;
+        return false;
     }
 
     public static boolean isCustomerExisted(List<Customer> customers, Customer newCustomer) {
         String customerId = newCustomer.getCustomerId();
-        boolean isCheckCustomer = false;
-
         for (Customer customer : customers) {
-            if (customer.getCustomerId().equals(customerId)) {
-                isCheckCustomer = true;
-                break;
+            if (customer.getCustomerId() != null && customer.getCustomerId().equals(customerId)) {
+                return true;
             }
         }
-
-        return isCheckCustomer;
+        return false;
     }
 
     public Customer getCustomerById(List<Customer> customers, String customerId) {
         for (Customer customer : customers) {
-            if (customer.getCustomerId().equals(customerId)) {
+            if (customer.getCustomerId() != null && customer.getCustomerId().equals(customerId)) {
                 return customer;
             }
         }
         return null;
     }
 }
-

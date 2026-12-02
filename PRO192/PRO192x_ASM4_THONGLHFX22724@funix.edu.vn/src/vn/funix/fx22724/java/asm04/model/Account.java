@@ -5,6 +5,7 @@ import vn.funix.fx22724.java.asm04.dao.AccountDao;
 import vn.funix.fx22724.java.asm04.dao.CustomerDao;
 import vn.funix.fx22724.java.asm04.dao.TransactionDao;
 
+import java.io.IOException;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -82,11 +83,17 @@ public class Account implements Serializable {
     }
 
     public void displayTransactions(Transaction transaction) {
-        System.out.printf("%-5s %-5s | %20s  | %19s %", "[GD]", getAccountNumber(), String.format("%,.2f", transaction.getAmount()) + "đ", transaction.getTime());
+        System.out.printf("%-5s %-8s | %20s | %19s | %-8s%n", "[GD]", getAccountNumber(),
+                String.format("%,.0f", transaction.getAmount()) + "đ", transaction.getTime(), transaction.getType());
     }
 
     public void displayTransactionsList() {
-        for (Transaction transaction : getTransactions()) {
+        List<Transaction> transactions = getTransactions();
+        if (transactions.isEmpty()) {
+            System.out.println("Chưa có giao dịch nào.");
+            return;
+        }
+        for (Transaction transaction : transactions) {
             displayTransactions(transaction);
         }
     }
@@ -97,36 +104,39 @@ public class Account implements Serializable {
         transactions.add(transaction);
         try {
             TransactionDao.save(transactions);
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (IOException e) {
+            System.out.println("Không thể lưu giao dịch: " + e.getMessage());
         }
     }
 
+    /**
+     * Nhập số tài khoản và số dư ban đầu, mỗi bước lặp lại tới khi hợp lệ.
+     */
     public void input(Scanner sc) {
+        DigitalBank bank = new DigitalBank();
         while (true) {
             System.out.print("Nhập số tài khoản gồm 6 chữ số: ");
             String stk = sc.nextLine().trim();
-            if (CommonValid.isValidAccountNumber(stk)) {
-                setAccountNumber(stk);
-                DigitalBank activeBank = new DigitalBank();
-                List<Account> lstAccount = AccountDao.list();
-                if (activeBank.isAccountExisted(lstAccount, this)) {
-                    System.out.print("Nhập số dư tài khoản >= 50000đ: ");
-                    String balance = sc.nextLine();
-                    if (CommonValid.isValidMoney(balance)) {
-                        setTypeAccount("SAVING");
-                        setBalance(Double.parseDouble(balance));
-                        break;
-                    } else {
-                        System.out.println("Số dư không hơp lệ. Vui lòng nhập lại. ");
-                    }
-
-                } else {
-                    System.out.println("Số tài khoản đã có trong hệ thống. Vui lòng nhập lại.");
-                }
-            } else {
-                System.out.println("Số tài khoản không hơp lệ. Vui lòng nhập lại. ");
+            if (!CommonValid.isValidAccountNumber(stk)) {
+                System.out.println("Số tài khoản không hợp lệ. Vui lòng nhập lại.");
+                continue;
             }
+            setAccountNumber(stk);
+            if (bank.isAccountExisted(AccountDao.list(), this)) {
+                System.out.println("Số tài khoản đã có trong hệ thống. Vui lòng nhập lại.");
+                continue;
+            }
+            break;
+        }
+        while (true) {
+            System.out.print("Nhập số dư tài khoản >= 50000đ: ");
+            String balance = sc.nextLine().trim();
+            if (CommonValid.isValidMoney(balance)) {
+                setTypeAccount("SAVING");
+                setBalance(Double.parseDouble(balance));
+                break;
+            }
+            System.out.println("Số dư không hợp lệ. Vui lòng nhập lại.");
         }
     }
 
@@ -142,8 +152,12 @@ public class Account implements Serializable {
         this.customerId = customerId;
     }
 
+    /**
+     * Thời điểm hiện tại theo định dạng yyyy/MM/dd HH:mm:ss, dùng chung cho biên lai và lịch sử giao dịch
+     * (định dạng này sắp xếp theo chuỗi cũng đúng thứ tự thời gian).
+     */
     public static String getDateTime() {
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss");
         return LocalDateTime.now().format(formatter);
     }
 
